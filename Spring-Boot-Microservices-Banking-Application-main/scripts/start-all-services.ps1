@@ -31,7 +31,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$appRoot = Split-Path -Parent $PSScriptRoot
+$scriptDirectory = $PSScriptRoot
 
 $services = @(
     [pscustomobject]@{ Name = "Service Registry"; Folder = "Service-Registry"; Port = 8761 },
@@ -42,6 +42,36 @@ $services = @(
     [pscustomobject]@{ Name = "Fund Transfer"; Folder = "Fund-Transfer"; Port = 8085 },
     [pscustomobject]@{ Name = "API Gateway"; Folder = "API-Gateway"; Port = 8080 }
 )
+
+# Auto-detect the application root. The repository may be cloned into a folder
+# with the same name as its nested application directory, creating an extra
+# project-folder level between the Git root and the service modules.
+$candidateRoots = @(
+    (Split-Path -Parent $scriptDirectory),
+    (Split-Path -Parent (Split-Path -Parent $scriptDirectory)),
+    (Join-Path (Split-Path -Parent $scriptDirectory) "Spring-Boot-Microservices-Banking-Application-main")
+) | Select-Object -Unique
+
+$appRoot = $null
+foreach ($candidateRoot in $candidateRoots) {
+    $allModulesFound = $true
+    foreach ($service in $services) {
+        $candidatePom = Join-Path (Join-Path $candidateRoot $service.Folder) "pom.xml"
+        if (-not (Test-Path -LiteralPath $candidatePom)) {
+            $allModulesFound = $false
+            break
+        }
+    }
+    if ($allModulesFound) {
+        $appRoot = $candidateRoot
+        break
+    }
+}
+
+if (-not $appRoot) {
+    $checkedRoots = $candidateRoots -join [Environment]::NewLine
+    throw ("Could not locate all seven service modules. Checked these folders:" + [Environment]::NewLine + $checkedRoots + [Environment]::NewLine + "Expected each folder to contain its own pom.xml.")
+}
 
 function Test-TcpPort {
     param(
