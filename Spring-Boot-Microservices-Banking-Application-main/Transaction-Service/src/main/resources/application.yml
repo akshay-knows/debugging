@@ -36,10 +36,16 @@ logging:
     path: ${LOG_PATH:./logs}
 
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,loggers,threaddump
+        include: health,info,metrics,prometheus,loggers,threaddump
   endpoint:
     health:
       show-details: always
