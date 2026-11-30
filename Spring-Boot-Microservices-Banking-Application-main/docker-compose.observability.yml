@@ -1,0 +1,64 @@
+services:
+  zipkin:
+    image: openzipkin/zipkin:3.6.1
+    container_name: banking-zipkin
+    ports:
+      - "9411:9411"
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.0
+    container_name: banking-loki
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.21.3
+    container_name: banking-alloy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      - "12345:12345"
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./API-Gateway/logs:/var/log/bank-services/api-gateway:ro
+      - ./Account-Service/logs:/var/log/bank-services/account-service:ro
+      - ./Fund-Transfer/logs:/var/log/bank-services/fund-transfer:ro
+      - ./Sequence-Generator/logs:/var/log/bank-services/sequence-generator:ro
+      - ./Service-Registry/logs:/var/log/bank-services/service-registry:ro
+      - ./Transaction-Service/logs:/var/log/bank-services/transaction-service:ro
+      - ./User-Service/logs:/var/log/bank-services/user-service:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.4
+    container_name: banking-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - loki
+      - zipkin
+    restart: unless-stopped
+
+volumes:
+  loki-data:
+  alloy-data:
+  grafana-data:

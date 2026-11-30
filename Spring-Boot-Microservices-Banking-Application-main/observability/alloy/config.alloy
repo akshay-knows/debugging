@@ -1,0 +1,37 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+loki.source.file "banking_services" {
+  targets = [
+    { __path__ = "/var/log/bank-services/api-gateway/*.log",     job = "banking-microservices", service = "api-gateway" },
+    { __path__ = "/var/log/bank-services/account-service/*.log", job = "banking-microservices", service = "account-service" },
+    { __path__ = "/var/log/bank-services/fund-transfer/*.log",   job = "banking-microservices", service = "fund-transfer-service" },
+    { __path__ = "/var/log/bank-services/sequence-generator/*.log", job = "banking-microservices", service = "sequence-generator" },
+    { __path__ = "/var/log/bank-services/service-registry/*.log", job = "banking-microservices", service = "service-registry" },
+    { __path__ = "/var/log/bank-services/transaction-service/*.log", job = "banking-microservices", service = "transaction-service" },
+    { __path__ = "/var/log/bank-services/user-service/*.log", job = "banking-microservices", service = "user-service" },
+  ]
+  forward_to = [loki.process.parse_log_lines.receiver]
+}
+
+loki.process "parse_log_lines" {
+  stage.regex {
+    expression = `^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) \[[^\]]+\] (?P<level>[A-Z]+)`
+  }
+  stage.timestamp {
+    source = "timestamp"
+    format = "2006-01-02 15:04:05.000"
+  }
+  stage.labels {
+    values = { level = "level" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

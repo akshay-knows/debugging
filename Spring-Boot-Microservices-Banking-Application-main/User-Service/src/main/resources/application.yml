@@ -1,0 +1,62 @@
+server:
+  port: 8082
+
+spring:
+  sleuth:
+    sampler:
+      probability: ${TRACE_SAMPLING_PROBABILITY:1.0}
+    feign:
+      enabled: true
+  zipkin:
+    base-url: ${ZIPKIN_BASE_URL:http://localhost:9411/}
+  application:
+    name: user-service
+    bad_request: 400
+    conflict: 409
+    success: 200
+    not_found: 404
+
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB_NAME:user_service}
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+
+app:
+  version: ${APP_VERSION:0.0.1-SNAPSHOT}
+  config:
+    keycloak:
+      server-url: http://localhost:8571
+      realm: banking-service
+      client-id: banking-service-api-client
+      client-secret: 932OFITe8vtH4z0G9gem4Afd69JhbwrI
+
+
+# Local debugging defaults. Override with environment variables when needed.
+logging:
+  file:
+    path: ${LOG_PATH:./logs}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers,threaddump
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: ${app.version}

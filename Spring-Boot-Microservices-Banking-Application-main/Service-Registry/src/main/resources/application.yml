@@ -1,0 +1,45 @@
+server:
+  port: 8761
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+    register-with-eureka: false
+    fetch-registry: false
+
+spring:
+  sleuth:
+    sampler:
+      probability: ${TRACE_SAMPLING_PROBABILITY:1.0}
+    feign:
+      enabled: true
+  zipkin:
+    base-url: ${ZIPKIN_BASE_URL:http://localhost:9411/}
+  application:
+    name: SERVICE-REGISTRY
+
+app:
+  version: ${APP_VERSION:0.0.1-SNAPSHOT}
+
+# Local debugging defaults. Override with environment variables when needed.
+logging:
+  file:
+    path: ${LOG_PATH:./logs}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers,threaddump
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: ${app.version}

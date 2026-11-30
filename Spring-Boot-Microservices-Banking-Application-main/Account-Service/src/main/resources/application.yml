@@ -1,0 +1,55 @@
+spring:
+  sleuth:
+    sampler:
+      probability: ${TRACE_SAMPLING_PROBABILITY:1.0}
+    feign:
+      enabled: true
+  zipkin:
+    base-url: ${ZIPKIN_BASE_URL:http://localhost:9411/}
+  application:
+    name: account-service
+    bad_request: 400
+    conflict: 409
+    ok: 200
+    not_found: 404
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/account_service
+    username: root
+    password: root
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8081
+
+app:
+  version: ${APP_VERSION:0.0.1-SNAPSHOT}
+
+# Local debugging defaults. Override with environment variables when needed.
+logging:
+  file:
+    path: ${LOG_PATH:./logs}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers,threaddump
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: ${app.version}
