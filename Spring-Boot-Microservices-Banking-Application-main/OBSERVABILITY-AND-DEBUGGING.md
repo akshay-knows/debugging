@@ -10,12 +10,14 @@ This repository uses Java 17, Spring Boot 2.7.18, Spring Cloud 2021.0.9, Spring 
 - **Distributed correlation:** Sleuth creates a trace ID and span ID and propagates tracing context over Spring MVC/Gateway and OpenFeign calls. The IDs appear as `trace=... span=...` in each participating service's log line.
 - **Zipkin:** stores and visualises traces across services. Its default local in-memory storage is temporary and is cleared when the Zipkin container is recreated.
 - **Loki + Grafana Alloy + Grafana:** collects each service's file logs and provides a central search UI. Loki is configured with a 7-day local retention period.
+- **Micrometer + Prometheus:** each Spring Boot module exposes `/actuator/prometheus`. Prometheus scrapes all seven local services every 15 seconds and stores metrics for 15 days.
+- **HTTP latency histograms:** `http.server.requests` publishes histogram buckets so Grafana can calculate request rates and p50/p95/p99 latency.
 - **JaCoCo:** generates HTML/XML coverage reports for each Maven module.
 - **Actuator:** exposes local health, info, metrics, logger controls, and thread dump endpoints.
 
 ## 2. Start the observability tools
 
-From the repository root:
+From the `Spring-Boot-Microservices-Banking-Application-main` application folder (the folder containing `docker-compose.observability.yml`):
 
 ```bash
 docker compose -f docker-compose.observability.yml up -d
@@ -26,8 +28,59 @@ Open:
 - Zipkin: http://localhost:9411
 - Grafana: http://localhost:3000 (default local credentials: `admin` / `admin`; Grafana asks you to change the password)
 - Loki readiness: http://localhost:3100/ready
+- Prometheus: http://localhost:9090
 
-Grafana is provisioned with Loki and Zipkin data sources. In Grafana, use **Explore -> Loki** and query `{job="banking-microservices"}`. Narrow to a service with `{service="account-service"}`. Search for a trace using `{service="account-service"} |= "trace=YOUR_TRACE_ID"`.
+Grafana is provisioned with Loki, Zipkin, and Prometheus data sources. Prometheus scrapes services running on your Windows/Linux host through `host.docker.internal`; the target ports are Gateway `8080`, Account `8081`, User `8082`, Sequence Generator `8083`, Transaction `8084`, Fund Transfer `8085`, and Service Registry `8761`. In Grafana, use **Explore -> Loki** and query `{job="banking-microservices"}`. Narrow to a service with `{service="account-service"}`. Search for a trace using `{service="account-service"} |= "trace=YOUR_TRACE_ID"`.
+
+
+### Prometheus and Micrometer metrics
+
+Every Maven module includes the runtime dependency `io.micrometer:micrometer-registry-prometheus`. The management configuration exposes only the Prometheus scrape endpoint in addition to the existing Actuator endpoints. The Gateway security configuration permits `/actuator/prometheus` so Prometheus can scrape it without a user token; the other Actuator endpoints are not made public by this change.
+
+After pulling the repository, reload Maven in your IDE or rebuild each module so the new registry dependency is downloaded. Then start the services and verify these endpoints:
+
+| Service | Metrics endpoint |
+|---|---|
+| API Gateway | http://localhost:8080/actuator/prometheus |
+| Account Service | http://localhost:8081/actuator/prometheus |
+| User Service | http://localhost:8082/actuator/prometheus |
+| Sequence Generator | http://localhost:8083/actuator/prometheus |
+| Transaction Service | http://localhost:8084/actuator/prometheus |
+| Fund Transfer | http://localhost:8085/actuator/prometheus |
+| Service Registry | http://localhost:8761/actuator/prometheus |
+
+A service must be running for its endpoint to respond and for its target to show as **UP** in Prometheus. Open Prometheus at http://localhost:9090, then select **Status -> Targets** to see scrape health.
+
+In Grafana, open **Explore -> Prometheus** and try:
+
+Request rate (requests/second), grouped by application:
+
+```promql
+sum by (application) (rate(http_server_requests_seconds_count[5m]))
+```
+
+p95 HTTP response time (seconds):
+
+```promql
+histogram_quantile(
+  0.95,
+  sum by (le, application) (rate(http_server_requests_seconds_bucket[5m]))
+)
+```
+
+5xx error rate (errors/second):
+
+```promql
+sum by (application) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+```
+
+JVM heap currently used (bytes):
+
+```promql
+sum by (application) (jvm_memory_used_bytes{area="heap"})
+```
+
+The Prometheus scrape config is intended for services running directly on the host. If you later run the Spring Boot services as containers, change the targets to their Docker Compose service names and ports instead of `host.docker.internal`.
 
 ## 3. Run the application services
 
