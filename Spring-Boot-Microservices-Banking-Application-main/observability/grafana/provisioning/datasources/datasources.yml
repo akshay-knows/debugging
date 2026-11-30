@@ -12,3 +12,10 @@ datasources:
     access: proxy
     url: http://zipkin:9411
     editable: true
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: false
+    editable: true
