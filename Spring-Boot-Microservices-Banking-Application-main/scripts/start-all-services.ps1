@@ -107,7 +107,7 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
     throw "Java was not found in PATH. Install/configure Java 17 and reopen PowerShell."
 }
 if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) {
-    Write-Warning "Maven is not in PATH. The script will use each module's mvnw.cmd when available."
+    throw "Maven was not found in PATH. This repository does not include Maven wrapper scripts in its service modules. Install Maven and reopen PowerShell."
 }
 
 $javaVersion = (& java -version 2>&1 | Out-String)
@@ -143,12 +143,8 @@ foreach ($service in $services) {
     $childCommand = @"
 Set-Location -LiteralPath '$escapedModulePath'
 Write-Host 'Starting $($service.Name) from $escapedModulePath' -ForegroundColor Green
-if (Test-Path -LiteralPath '.\mvnw.cmd') {
-    & '.\mvnw.cmd' spring-boot:run
-} else {
-    mvn spring-boot:run
-}
-if ($LASTEXITCODE -ne 0) {
+mvn spring-boot:run
+if (`$LASTEXITCODE -ne 0) {
     Write-Host 'The Maven process exited with an error. Review the output above.' -ForegroundColor Red
 }
 "@
