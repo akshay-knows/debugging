@@ -17,6 +17,23 @@ services:
       - loki-data:/loki
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: banking-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
   alloy:
     image: grafana/alloy:v1.21.3
     container_name: banking-alloy
@@ -56,9 +73,11 @@ services:
     depends_on:
       - loki
       - zipkin
+      - prometheus
     restart: unless-stopped
 
 volumes:
   loki-data:
   alloy-data:
   grafana-data:
+  prometheus-data:
