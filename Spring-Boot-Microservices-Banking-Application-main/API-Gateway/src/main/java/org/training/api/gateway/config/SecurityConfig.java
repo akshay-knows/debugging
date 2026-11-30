@@ -14,6 +14,8 @@ public class SecurityConfig {
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         http
                 .authorizeExchange()
+                // Allow Prometheus to scrape metrics; do not expose the rest of Actuator.
+                .pathMatchers("/actuator/prometheus").permitAll()
                 //ALLOWING REGISTER API FOR DIRECT ACCESS
                 .pathMatchers("/api/users/register").permitAll()
                 //ALL OTHER APIS ARE AUTHENTICATED
